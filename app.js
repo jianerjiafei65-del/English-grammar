@@ -78,6 +78,7 @@
   var SUBTITLES = {
     grammar: "英文法の解説",
     list: "英短文の種類分け一覧",
+    scenes: "場面別の日常英会話フレーズ",
     practice: "種類分けの練習"
   };
 
@@ -88,6 +89,7 @@
     listAxis: "pattern",
     listFilter: "all",
     listQuery: "",
+    sceneId: SCENES[0].id,
     practiceAxis: "pattern",
     wrongOnly: false,
     question: null,
@@ -338,6 +340,87 @@
     renderList();
   });
 
+  // ===== 場面別フレーズ =====
+  var canSpeak = "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function";
+
+  function speak(text) {
+    if (!canSpeak) return;
+    try {
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-US";
+      u.rate = 0.9;
+      window.speechSynthesis.speak(u);
+    } catch (e) {
+      // 読み上げできなくても続行する
+    }
+  }
+
+  function renderScenes() {
+    var strip = $("scene-strip");
+    strip.innerHTML = "";
+    SCENES.forEach(function (scene, i) {
+      strip.appendChild(el("button", {
+        type: "button",
+        role: "tab",
+        className: "scene-chip",
+        id: "scene-chip-" + scene.id,
+        "aria-selected": scene.id === state.sceneId ? "true" : "false",
+        onclick: function () {
+          state.sceneId = scene.id;
+          renderScenes();
+        }
+      }, [el("span", { className: "scene-no", text: String(i + 1) }), scene.title]));
+    });
+
+    var index = 0;
+    SCENES.forEach(function (s, i) { if (s.id === state.sceneId) index = i; });
+    var scene = SCENES[index];
+
+    var head = $("scene-head");
+    head.innerHTML = "";
+    var nav = el("div", { className: "scene-nav" }, [
+      el("button", {
+        type: "button", className: "btn-ghost", text: "‹ 前の場面",
+        disabled: index === 0 ? true : null,
+        onclick: function () { state.sceneId = SCENES[index - 1].id; renderScenes(); window.scrollTo(0, 0); }
+      }),
+      el("span", { className: "scene-pos", text: (index + 1) + " / " + SCENES.length }),
+      el("button", {
+        type: "button", className: "btn-ghost", text: "次の場面 ›",
+        disabled: index === SCENES.length - 1 ? true : null,
+        onclick: function () { state.sceneId = SCENES[index + 1].id; renderScenes(); window.scrollTo(0, 0); }
+      })
+    ]);
+    head.appendChild(el("h2", { className: "scene-title", text: scene.title }));
+    head.appendChild(el("p", { className: "scene-desc", text: scene.desc + "（" + scene.phrases.length + " 文）" }));
+
+    var list = $("phrase-list");
+    list.innerHTML = "";
+    scene.phrases.forEach(function (ph) {
+      list.appendChild(el("li", { className: "phrase" }, [
+        el("div", { className: "phrase-main" }, [
+          el("p", { className: "phrase-en en", lang: "en", text: ph[0] }),
+          el("p", { className: "phrase-ja", text: ph[1] }),
+          el("p", { className: "phrase-point", text: ph[2] })
+        ]),
+        canSpeak ? el("button", {
+          type: "button",
+          className: "speak-btn",
+          "aria-label": "読み上げ：" + ph[0],
+          html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+          onclick: function () { speak(ph[0]); }
+        }) : null
+      ]));
+    });
+    list.parentNode.insertBefore(nav, list.nextSibling);
+    var old = list.parentNode.querySelectorAll(".scene-nav");
+    for (var k = 0; k < old.length - 1; k++) old[k].parentNode.removeChild(old[k]);
+
+    var chip = $("scene-chip-" + scene.id);
+    if (chip && chip.scrollIntoView) chip.scrollIntoView({ block: "nearest", inline: "center" });
+  }
+
   // ===== 練習 =====
   function setPracticeAxis(axis) {
     if (typeof disarmReset === "function") disarmReset();
@@ -514,5 +597,6 @@
   renderGrammarList();
   renderGrammarDetail();
   renderList();
+  renderScenes();
   renderPracticeHeader();
 })();
